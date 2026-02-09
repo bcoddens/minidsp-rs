@@ -4,13 +4,14 @@
 //! an instance of this program running the `server` component, see [`transport::net::StreamTransport`].
 //!
 //! ```no_run
+//! # #[cfg(feature = "hid")]
 //! use anyhow::Result;
+//! # #[cfg(feature = "hid")]
 //! use futures::StreamExt;
-//! use minidsp::{
-//!     transport::{hid, Multiplexer},
-//!     Builder, Channel, Gain, MiniDSP,
-//! };
+//! # #[cfg(feature = "hid")]
+//! use minidsp::{Builder, Channel, Gain};
 //!
+//! # #[cfg(feature = "hid")]
 //! #[tokio::main]
 //! async fn main() -> Result<()> {
 //!     // Get a list of local devices
@@ -48,6 +49,8 @@
 //!
 //!     Ok(())
 //! }
+//! # #[cfg(not(feature = "hid"))]
+//! # fn main() {}
 //! ```   
 
 // Silence clippy warning inside JsonSchema derived code
@@ -119,6 +122,11 @@ impl<'a> MiniDSP<'a> {
 }
 
 impl MiniDSP<'_> {
+    #[cfg(feature = "devices")]
+    fn is_flex_ht_family(&self) -> bool {
+        matches!(self.device.product_name, "Flex HT" | "FlexHtx")
+    }
+
     /// Returns a `MasterStatus` object containing the current state
     pub async fn get_master_status(&self) -> Result<MasterStatus> {
         let device_info = self.device_info;
@@ -219,6 +227,96 @@ impl MiniDSP<'_> {
             .err_into()
     }
 
+    /// Flex HT only: sets post-Dirac matrix mixer gain from `input_index` -> `output_index`.
+    ///
+    /// This controls `Out_Mixer_<output>_<input>`.
+    #[cfg(feature = "devices")]
+    pub async fn set_flex_ht_output_input_gain(
+        &self,
+        output_index: usize,
+        input_index: usize,
+        gain: Gain,
+    ) -> Result<()> {
+        if !self.is_flex_ht_family() {
+            return Err(MiniDSPError::NoSuchPeripheral);
+        }
+        if output_index >= 8 || input_index >= 8 {
+            return Err(MiniDSPError::OutOfRange);
+        }
+
+        let offset = (output_index * 8 + input_index) as u16;
+        let addr = minidsp_protocol::device::flexht::sym::OUT_MIXER_0_0 + offset;
+        self.write_dsp_db(addr, gain.0).await
+    }
+
+    /// Flex HT only: enables/disables post-Dirac matrix mixer path `input_index` -> `output_index`.
+    ///
+    /// This controls `Out_Mixer_<output>_<input>_status`.
+    #[cfg(feature = "devices")]
+    pub async fn set_flex_ht_output_input_enable(
+        &self,
+        output_index: usize,
+        input_index: usize,
+        enabled: bool,
+    ) -> Result<()> {
+        if !self.is_flex_ht_family() {
+            return Err(MiniDSPError::NoSuchPeripheral);
+        }
+        if output_index >= 8 || input_index >= 8 {
+            return Err(MiniDSPError::OutOfRange);
+        }
+
+        let offset = (output_index * 8 + input_index) as u16;
+        let addr = minidsp_protocol::device::flexht::sym::OUT_MIXER_0_0_STATUS + offset;
+        let dialect = self.dialect();
+        self.client
+            .write_dsp(dialect.addr(addr), dialect.mute(!enabled))
+            .await
+    }
+
+    /// Flex HT only: sets bass-management LFE row gain to one output.
+    ///
+    /// This controls `BM_Mixer_9_<output>`.
+    #[cfg(feature = "devices")]
+    pub async fn set_flex_ht_lfe_to_output_gain(
+        &self,
+        output_index: usize,
+        gain: Gain,
+    ) -> Result<()> {
+        if !self.is_flex_ht_family() {
+            return Err(MiniDSPError::NoSuchPeripheral);
+        }
+        if output_index >= 8 {
+            return Err(MiniDSPError::OutOfRange);
+        }
+
+        let addr = minidsp_protocol::device::flexht::sym::BM_MIXER_9_1 + output_index as u16;
+        self.write_dsp_db(addr, gain.0).await
+    }
+
+    /// Flex HT only: enables/disables bass-management LFE row to one output.
+    ///
+    /// This controls `BM_Mixer_9_<output>_status`.
+    #[cfg(feature = "devices")]
+    pub async fn set_flex_ht_lfe_to_output_enable(
+        &self,
+        output_index: usize,
+        enabled: bool,
+    ) -> Result<()> {
+        if !self.is_flex_ht_family() {
+            return Err(MiniDSPError::NoSuchPeripheral);
+        }
+        if output_index >= 8 {
+            return Err(MiniDSPError::OutOfRange);
+        }
+
+        let addr = minidsp_protocol::device::flexht::sym::BM_MIXER_9_1_STATUS + output_index as u16;
+        let dialect = self.dialect();
+        self.client
+            .write_dsp(dialect.addr(addr), dialect.mute(!enabled))
+            .await
+    }
+
     /// Sets the active configuration
     pub async fn set_config(&self, config: u8) -> Result<()> {
         self.client
@@ -257,7 +355,7 @@ impl MiniDSP<'_> {
     }
 
     /// Gets an object wrapping an input channel
-    pub fn input(&self, index: usize) -> Result<Input> {
+    pub fn input(&self, index: usize) -> Result<Input<'_>> {
         if index >= self.device.inputs.len() {
             Err(MiniDSPError::OutOfRange)
         } else {
@@ -269,7 +367,7 @@ impl MiniDSP<'_> {
     }
 
     /// Gets an object wrapping an output channel
-    pub fn output(&self, index: usize) -> Result<Output> {
+    pub fn output(&self, index: usize) -> Result<Output<'_>> {
         if index >= self.device.outputs.len() {
             Err(MiniDSPError::OutOfRange)
         } else {
@@ -318,7 +416,7 @@ impl MiniDSP<'_> {
 pub trait Channel {
     /// internal: Returns the address for this channel to include mute/gain functions
     #[doc(hidden)]
-    fn _channel(&self) -> (&MiniDSP, Option<&device::Gate>, &'static [u16]);
+    fn _channel(&self) -> (&MiniDSP<'_>, Option<&device::Gate>, &'static [u16]);
 
     /// Sets the current mute setting
     async fn set_mute(&self, value: bool) -> Result<()> {
@@ -391,7 +489,7 @@ impl Input<'_> {
 }
 
 impl Channel for Input<'_> {
-    fn _channel(&self) -> (&MiniDSP, Option<&Gate>, &'static [u16]) {
+    fn _channel(&self) -> (&MiniDSP<'_>, Option<&Gate>, &'static [u16]) {
         (self.dsp, self.spec.gate.as_ref(), self.spec.peq)
     }
 }
@@ -453,7 +551,7 @@ impl Output<'_> {
 }
 
 impl Channel for Output<'_> {
-    fn _channel(&self) -> (&MiniDSP, Option<&Gate>, &'static [u16]) {
+    fn _channel(&self) -> (&MiniDSP<'_>, Option<&Gate>, &'static [u16]) {
         (self.dsp, Some(&self.spec.gate), self.spec.peq)
     }
 }

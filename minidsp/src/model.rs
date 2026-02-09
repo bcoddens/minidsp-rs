@@ -141,6 +141,10 @@ pub struct Config {
 
     /// Output channels, only the relevant outputs need to be included
     pub outputs: Vec<Output>,
+
+    /// Flex HT specific matrix controls.
+    #[cfg(feature = "devices")]
+    pub flex_ht: Option<FlexHtConfig>,
 }
 
 impl Config {
@@ -165,8 +169,87 @@ impl Config {
             output.apply(&dsp.output(output_index)?).await?;
         }
 
+        #[cfg(feature = "devices")]
+        if let Some(flex_ht) = &self.flex_ht {
+            flex_ht.apply(dsp).await?;
+        }
+
         Ok(())
     }
+}
+
+#[cfg(feature = "devices")]
+#[derive(Default, Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct FlexHtConfig {
+    /// Post-Dirac matrix mixer entries (`Out_Mixer_<output>_<input>`).
+    pub output_input_matrix: Vec<FlexHtMatrixEntry>,
+    /// Bass-management LFE row entries (`BM_Mixer_9_<output>`).
+    pub lfe_routing: Vec<FlexHtLfeRoutingEntry>,
+}
+
+#[cfg(feature = "devices")]
+impl FlexHtConfig {
+    pub async fn apply(&self, dsp: &MiniDSP<'_>) -> Result<(), MiniDSPError> {
+        for entry in &self.output_input_matrix {
+            let output_index = entry.output_index.ok_or_else(|| {
+                MiniDSPError::InternalError(anyhow!("missing output_index in flex_ht matrix entry"))
+            })?;
+            let input_index = entry.input_index.ok_or_else(|| {
+                MiniDSPError::InternalError(anyhow!("missing input_index in flex_ht matrix entry"))
+            })?;
+
+            if let Some(gain) = entry.gate.gain {
+                dsp.set_flex_ht_output_input_gain(output_index, input_index, gain)
+                    .await?;
+            }
+            if let Some(mute) = entry.gate.mute {
+                dsp.set_flex_ht_output_input_enable(output_index, input_index, !mute)
+                    .await?;
+            }
+        }
+
+        for entry in &self.lfe_routing {
+            let output_index = entry.output_index.ok_or_else(|| {
+                MiniDSPError::InternalError(anyhow!(
+                    "missing output_index in flex_ht lfe_routing entry"
+                ))
+            })?;
+
+            if let Some(gain) = entry.gate.gain {
+                dsp.set_flex_ht_lfe_to_output_gain(output_index, gain)
+                    .await?;
+            }
+            if let Some(mute) = entry.gate.mute {
+                dsp.set_flex_ht_lfe_to_output_enable(output_index, !mute)
+                    .await?;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+#[cfg(feature = "devices")]
+#[derive(Default, Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct FlexHtMatrixEntry {
+    /// 0-based output channel index.
+    pub output_index: Option<usize>,
+    /// 0-based input channel index.
+    pub input_index: Option<usize>,
+    #[serde(flatten)]
+    pub gate: Gate,
+}
+
+#[cfg(feature = "devices")]
+#[derive(Default, Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct FlexHtLfeRoutingEntry {
+    /// 0-based output channel index.
+    pub output_index: Option<usize>,
+    #[serde(flatten)]
+    pub gate: Gate,
 }
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize, JsonSchema)]

@@ -170,18 +170,33 @@ impl Sink<Bytes> for HidStream {
 
 #[cfg(test)]
 mod test {
+    use std::env;
+
     use futures::{SinkExt, StreamExt};
 
     use super::*;
     use crate::transport::hid::initialize_api;
 
-    #[tokio::test]
+    fn open_first_minidsp(api: &hidapi::HidApi) -> Option<hidapi::HidDevice> {
+        let vid = env::var("MINIDSP_TEST_VID")
+            .ok()
+            .and_then(|v| u16::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0x2752);
+
+        let info = api.device_list().find(|d| d.vendor_id() == vid)?;
+        api.open_path(info.path()).ok()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn test_hid() {
         let mut device = {
             let api = initialize_api().unwrap();
             let api = api.lock().unwrap();
-            let device = api.open(0x2752, 0x0011).unwrap();
+            let Some(device) = open_first_minidsp(&api) else {
+                eprintln!("skipping test_hid: no matching HID device found");
+                return;
+            };
             Box::pin(HidStream::new(device))
         };
 
@@ -199,7 +214,10 @@ mod test {
         let device = {
             let api = initialize_api().unwrap();
             let api = api.lock().unwrap();
-            let device = api.open(0x2752, 0x0011).unwrap();
+            let Some(device) = open_first_minidsp(&api) else {
+                eprintln!("skipping test_multi: no matching HID device found");
+                return;
+            };
             Box::new(HidStream::new(device))
         };
 
