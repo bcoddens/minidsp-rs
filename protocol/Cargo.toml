@@ -9,7 +9,7 @@ repository = "https://github.com/mrene/minidsp-rs"
 
 [dependencies]
 anyhow = "1.0.98"
-bytes = "1.10.1"
+bytes = "1.11.1"
 schemars = { version = "0.8.22", optional = true }
 serde = { version = "1.0.219", features = ["derive"], optional = true }
 strum = { version = "0.25.0", features = ["derive"], optional = true }
@@ -31,6 +31,7 @@ all_devices = [
     "device_m2x4",
     "device_flex",
     "device_flexdl",
+    "device_flexht",
     "device_flexhtx",
 ]
 device_2x4hd = ["devices"]
@@ -45,6 +46,7 @@ device_c8x12v2 = ["devices"]
 device_m2x4 = ["devices"]
 device_flex = ["devices"]
 device_flexdl = ["devices"]
+device_flexht = ["devices"]
 device_flexhtx = ["devices"]
 devices = []
 std = []
