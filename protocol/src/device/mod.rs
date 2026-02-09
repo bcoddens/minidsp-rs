@@ -51,6 +51,9 @@ pub mod flex;
 #[cfg(feature = "device_flexhtx")]
 pub mod flexhtx;
 
+#[cfg(feature = "device_flexht")]
+pub mod flexht;
+
 #[cfg(feature = "device_flexdl")]
 pub mod flexdl;
 

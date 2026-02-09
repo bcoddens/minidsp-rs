@@ -10,6 +10,7 @@ These devices support the full feature set (input, output, routing, peqs, etc.)
 - miniDSP 2x4HD
 - miniDSP Flex
 - miniDSP Flex DL
+- miniDSP Flex HT
 - DDRC-24
 - DDRC-88A/D
 - miniSHARC series

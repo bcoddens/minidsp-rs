@@ -1,3 +1,5 @@
+#![cfg(feature = "devices")]
+
 #[macro_use]
 mod test_utils;
 use hex_literal::hex;
