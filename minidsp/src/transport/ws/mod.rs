@@ -39,7 +39,7 @@ pub enum Error {
 }
 
 pub async fn open_url(url: &Url2) -> Result<Transport, Error> {
-    let (stream, _) = tokio_tungstenite::connect_async(&**url).await?;
+    let (stream, _) = tokio_tungstenite::connect_async(url.as_str()).await?;
     Ok(transport_from_websocket_stream(stream))
 }
 
@@ -64,7 +64,7 @@ where
         .map(|item| -> Result<Bytes, MiniDSPError> {
             log::trace!("websocket rx: {:?}", &item);
             match item {
-                Ok(msg) => Ok(Bytes::from(msg.into_data())),
+                Ok(msg) => Ok(msg.into_data()),
                 Err(e) => Err(MiniDSPError::TransportFailure(e.to_string())),
             }
         })
