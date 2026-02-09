@@ -98,13 +98,16 @@ pub(crate) async fn run_debug(device: &MiniDSP<'_>, debug: &DebugCommands) -> Re
 }
 
 fn dump_memory(view: &MemoryView) {
-    use hexplay::HexViewBuilder;
+    use pretty_hex::{config_hex, HexConfig};
     println!("len={:?}", view.data.len());
-    let view = HexViewBuilder::new(view.data.as_ref())
-        .address_offset(view.base as usize)
-        .row_width(16)
-        .finish();
-    view.print().unwrap();
+    let cfg = HexConfig {
+        title: false,
+        width: 16,
+        group: 0,
+        chunk: 1,
+        ..HexConfig::default()
+    };
+    println!("{}", config_hex(&view.data, cfg));
 }
 
 fn dump_floats(view: &FloatView) {

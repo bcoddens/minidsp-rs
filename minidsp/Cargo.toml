@@ -21,7 +21,7 @@ futures = "0.3.31"
 futures-sink = "0.3.31"
 futures-util = "0.3.31"
 hex = "0.4.3"
-hexplay = "0.3.0"
+pretty-hex = "0.4"
 hyper = { version = "0.14.32", features = ["client", "http1", "http2", "tcp"] }
 lazy_static = "1.5.0"
 log = "0.4.27"
