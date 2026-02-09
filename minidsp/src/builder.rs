@@ -241,12 +241,14 @@ impl Builder {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
+    #[cfg(all(feature = "hid", feature = "devices"))]
     use super::*;
 
+    #[cfg(all(feature = "hid", feature = "devices"))]
     #[tokio::test]
     async fn test_builder() {
+        use std::path::PathBuf;
+
         // Device selection. Options are *additive*
         let mut b = Builder::new();
         b

@@ -121,16 +121,27 @@ impl Opts {
                 .with_http(url)
                 .await
                 .map_err(|e| MiniDSPError::WebSocketError(Box::new(e)))?;
-        } else if let Some(device) = self.hid_option.as_ref() {
-            if let Some(ref path) = device.path {
-                builder.with_usb_path(path);
-            } else if let Some((vid, pid)) = device.id {
-                builder.with_usb_product_id(vid, pid)?;
-            }
         } else {
-            #[cfg(target_family = "unix")]
-            let _ = builder.with_unix_socket("/tmp/minidsp.sock").await;
-            let _ = builder.with_default_usb();
+            #[cfg(feature = "hid")]
+            {
+                if let Some(device) = self.hid_option.as_ref() {
+                    if let Some(ref path) = device.path {
+                        builder.with_usb_path(path);
+                    } else if let Some((vid, pid)) = device.id {
+                        builder.with_usb_product_id(vid, pid)?;
+                    }
+                } else {
+                    #[cfg(target_family = "unix")]
+                    let _ = builder.with_unix_socket("/tmp/minidsp.sock").await;
+                    let _ = builder.with_default_usb();
+                }
+            }
+
+            #[cfg(not(feature = "hid"))]
+            {
+                #[cfg(target_family = "unix")]
+                let _ = builder.with_unix_socket("/tmp/minidsp.sock").await;
+            }
         }
 
         builder.with_logging(self.verbose, self.log.clone());

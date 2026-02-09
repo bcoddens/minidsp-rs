@@ -45,6 +45,8 @@ pub enum DeviceKind {
     FlexDl,
     #[cfg(feature = "device_flexhtx")]
     FlexHtx,
+    #[cfg(feature = "device_flexht")]
+    FlexHt,
 }
 
 /// Attempts to get a `&Device` from a DeviceInfo
@@ -82,6 +84,8 @@ pub fn probe_kind(device_info: &DeviceInfo) -> DeviceKind {
         (27, 101) => FlexDl,
         #[cfg(feature = "device_flexhtx")]
         (32, 113) => FlexHtx, //get from `minidsp probe`
+        #[cfg(feature = "device_flexht")]
+        (31, 115) => FlexHt, // miniDSP Flex HT observed via USB probe
 
         _ => Generic,
     }
@@ -130,5 +134,7 @@ pub fn by_kind(kind: DeviceKind) -> &'static super::Device {
 
         #[cfg(feature = "device_flexhtx")]
         FlexHtx => &super::flexhtx::DEVICE,
+        #[cfg(feature = "device_flexht")]
+        FlexHt => &super::flexht::DEVICE,
     }
 }

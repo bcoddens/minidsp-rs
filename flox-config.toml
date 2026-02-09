@@ -1,0 +1,10 @@
+[http_server]
+bind_address = "0.0.0.0:5380"
+allowed_origins = "*"
+
+[[tcp_server]]
+bind_address = "0.0.0.0:5333"
+
+# Example static device configuration (uncomment if needed)
+# [[static_device]]
+# url = "usb://vid_2752_pid_0011"
